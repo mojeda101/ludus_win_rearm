@@ -23,7 +23,7 @@ An Ansible role that rearms the Windows evaluation license on Ludus range VMs us
 | `ludus_win_rearm_reboot_timeout`    | `600`   | Reboot timeout in seconds. |
 | `ludus_win_rearm_show_license_info` | `true`  | Print full `slmgr /dlv` output before rearming. |
 | `ludus_win_rearm_fail_if_exhausted` | `false` | Fail the play if no rearms remain. If `false`, silently skips. |
-|`ludus_win_rearm_threshold_days`|`10`|Only rearm if fewer than this many days remain on the evaluation.  |
+|`ludus_win_rearm_threshold_days`|`3`|Only rearm if fewer than this many days remain on the evaluation.  |
 
 ## Usage
 

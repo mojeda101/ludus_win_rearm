@@ -2,9 +2,9 @@
 # defaults/main.yml — ludus_win_rearm
 
 # Only rearm if fewer than this many days remain on the evaluation.
-# Default: 10 days. Set to 0 to always rearm (as long as count > 0).
+# Default: 30 days. Set to 0 to always rearm (as long as count > 0).
 # Set to a high value (e.g. 9999) to force a rearm unconditionally.
-ludus_win_rearm_threshold_days: 10
+ludus_win_rearm_threshold_days: 3
 
 # Whether to reboot the target after a successful rearm.
 # Recommended: true — Windows requires a reboot for the rearm to take effect.

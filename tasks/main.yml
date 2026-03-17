@@ -25,7 +25,7 @@
   ansible.windows.win_shell: |
     $dlv = cscript //nologo C:\Windows\System32\slmgr.vbs /dlv 2>&1 | Out-String
     $minutes = 0
-    if ($dlv -match '(?:Time remaining|Volume activation expiration|Remaining grace period)[^\d]*(\d+)\s+minute') {
+    if ($dlv -match '(?:Time remaining|Timebased activation expiration|Volume activation expiration|Remaining grace period)[^\d]*(\d+)\s+minute') {
         $minutes = [int]$Matches[1]
     }
     $rearmCount = 0
