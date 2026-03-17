@@ -3,7 +3,7 @@
 
 galaxy_info:
   role_name: ludus_win_rearm
-  author: your_username
+  author: mojeda101
   description: >
     Rearms the Windows evaluation license using slmgr /rearm.
     Extends the evaluation period by 180 days (Windows Server)
