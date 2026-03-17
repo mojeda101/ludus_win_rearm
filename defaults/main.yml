@@ -1,0 +1,22 @@
+---
+# defaults/main.yml — ludus_win_rearm
+
+# Only rearm if fewer than this many days remain on the evaluation.
+# Default: 10 days. Set to 0 to always rearm (as long as count > 0).
+# Set to a high value (e.g. 9999) to force a rearm unconditionally.
+ludus_win_rearm_threshold_days: 10
+
+# Whether to reboot the target after a successful rearm.
+# Recommended: true — Windows requires a reboot for the rearm to take effect.
+ludus_win_rearm_reboot: true
+
+# Reboot timeout in seconds.
+ludus_win_rearm_reboot_timeout: 600
+
+# Whether to print the full license info (slmgr /dlv) before rearming.
+# Useful for debugging; can be disabled for quieter runs.
+ludus_win_rearm_show_license_info: true
+
+# If true, the role will fail when the rearm count is exhausted (0 remaining).
+# If false, the role will silently skip the rearm and continue.
+ludus_win_rearm_fail_if_exhausted: false

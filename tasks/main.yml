@@ -1,0 +1,150 @@
+---
+# tasks/main.yml — ludus_win_rearm
+# Rearms the Windows evaluation license using slmgr /rearm.
+# Skips the rearm if sufficient days remain (configurable threshold).
+# Skips silently (or fails) if the rearm count is exhausted.
+
+- name: Check current license status (slmgr /dlv)
+  ansible.windows.win_shell: |
+    cscript //nologo C:\Windows\System32\slmgr.vbs /dlv
+  register: slmgr_dlv_output
+  changed_when: false
+  failed_when: false
+
+- name: Display current license info
+  ansible.builtin.debug:
+    var: slmgr_dlv_output.stdout_lines
+  when: ludus_win_rearm_show_license_info | bool
+
+# --------------------------------------------------------------------------
+# Parse remaining days and rearm count using PowerShell — avoids Jinja2
+# regex_search returning None which breaks | first on no-match.
+# Outputs two lines: "<minutes>\n<rearm_count>"
+# --------------------------------------------------------------------------
+- name: Extract remaining minutes and rearm count via PowerShell
+  ansible.windows.win_shell: |
+    $dlv = cscript //nologo C:\Windows\System32\slmgr.vbs /dlv 2>&1 | Out-String
+    $minutes = 0
+    if ($dlv -match '(?:Time remaining|Volume activation expiration|Remaining grace period)[^\d]*(\d+)\s+minute') {
+        $minutes = [int]$Matches[1]
+    }
+    $rearmCount = 0
+    if ($dlv -match 'Remaining Windows rearm count:\s*(\d+)') {
+        $rearmCount = [int]$Matches[1]
+    }
+    Write-Output "$minutes"
+    Write-Output "$rearmCount"
+  register: _rearm_ps_output
+  changed_when: false
+  failed_when: false
+
+- name: Set remaining days and rearm count from PowerShell output
+  ansible.builtin.set_fact:
+    rearm_days_remaining: "{{ (_rearm_ps_output.stdout_lines[0] | default('0') | int // 1440) | int }}"
+    rearm_count_remaining: "{{ _rearm_ps_output.stdout_lines[1] | default('0') | int }}"
+  when: _rearm_ps_output.stdout_lines is defined
+
+- name: Report current evaluation state
+  ansible.builtin.debug:
+    msg: >-
+      Evaluation state: {{ rearm_days_remaining | default('?') }} day(s) remaining,
+      {{ rearm_count_remaining | default('?') }} rearm(s) left.
+      Rearm threshold: {{ ludus_win_rearm_threshold_days }} day(s).
+
+# --------------------------------------------------------------------------
+# Decision: rearm needed?
+#   - rearm if days remaining < threshold  AND
+#   - rearm count > 0
+# --------------------------------------------------------------------------
+- name: Determine whether rearm is needed
+  ansible.builtin.set_fact:
+    _rearm_needed: >-
+      {{
+        (rearm_days_remaining | default(0) | int) < (ludus_win_rearm_threshold_days | int)
+        and (rearm_count_remaining | default(0) | int) > 0
+      }}
+  when:
+    - rearm_days_remaining is defined
+    - rearm_count_remaining is defined
+
+- name: Skip — evaluation has enough time remaining
+  ansible.builtin.debug:
+    msg: >-
+      Skipping rearm: {{ rearm_days_remaining }} day(s) remaining,
+      which is above the threshold of {{ ludus_win_rearm_threshold_days }} day(s).
+  when:
+    - _rearm_needed is defined
+    - not (_rearm_needed | bool)
+    - (rearm_days_remaining | default(0) | int) >= (ludus_win_rearm_threshold_days | int)
+
+- name: Fail if rearm count is exhausted and strict mode is enabled
+  ansible.builtin.fail:
+    msg: >-
+      Rearm needed ({{ rearm_days_remaining }} day(s) left) but rearm count is 0.
+      Reinstall Windows or set ludus_win_rearm_fail_if_exhausted: false to skip silently.
+  when:
+    - _rearm_needed is defined
+    - not (_rearm_needed | bool)
+    - (rearm_count_remaining | default(0) | int) == 0
+    - (rearm_days_remaining | default(0) | int) < (ludus_win_rearm_threshold_days | int)
+    - ludus_win_rearm_fail_if_exhausted | bool
+
+- name: Skip — rearm count exhausted (non-strict mode)
+  ansible.builtin.debug:
+    msg: >-
+      Rearm needed but rearm count is 0 — skipping (non-strict mode).
+      Consider reinstalling Windows.
+  when:
+    - _rearm_needed is defined
+    - not (_rearm_needed | bool)
+    - (rearm_count_remaining | default(0) | int) == 0
+    - (rearm_days_remaining | default(0) | int) < (ludus_win_rearm_threshold_days | int)
+    - not (ludus_win_rearm_fail_if_exhausted | bool)
+
+# --------------------------------------------------------------------------
+# Rearm
+# --------------------------------------------------------------------------
+- name: Run slmgr /rearm to extend the evaluation period
+  ansible.windows.win_shell: |
+    cscript //nologo C:\Windows\System32\slmgr.vbs /rearm
+  register: rearm_result
+  when:
+    - _rearm_needed is defined
+    - _rearm_needed | bool
+  changed_when: >-
+    'successfully' in rearm_result.stdout | lower
+    or 'erfolgreich' in rearm_result.stdout | lower
+  failed_when: rearm_result.rc != 0
+
+- name: Display rearm result
+  ansible.builtin.debug:
+    var: rearm_result.stdout_lines
+  when:
+    - rearm_result is defined
+    - rearm_result.stdout_lines is defined
+
+- name: Reboot after rearm
+  ansible.windows.win_reboot:
+    reboot_timeout: "{{ ludus_win_rearm_reboot_timeout }}"
+    msg: "Rebooting after Windows evaluation license rearm"
+  when:
+    - rearm_result is defined
+    - rearm_result is changed
+    - ludus_win_rearm_reboot | bool
+
+- name: Verify new license expiry (slmgr /xpr)
+  ansible.windows.win_shell: |
+    cscript //nologo C:\Windows\System32\slmgr.vbs /xpr
+  register: slmgr_xpr_output
+  changed_when: false
+  failed_when: false
+  when:
+    - rearm_result is defined
+    - rearm_result is changed
+
+- name: Display new license expiry
+  ansible.builtin.debug:
+    var: slmgr_xpr_output.stdout_lines
+  when:
+    - slmgr_xpr_output is defined
+    - slmgr_xpr_output.stdout_lines is defined
