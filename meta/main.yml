@@ -9,7 +9,7 @@ galaxy_info:
     Extends the evaluation period by 180 days (Windows Server)
     or resets the grace period (Windows Desktop). Checks remaining
     rearm count before acting and optionally reboots the target.
-  license: GPL-3.0-only
+  license: MIT
   min_ansible_version: "2.9"
   platforms:
     - name: Windows
